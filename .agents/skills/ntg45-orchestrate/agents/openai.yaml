@@ -1,0 +1,3 @@
+interface:
+  display_name: "NTG4.5 planning"
+  short_description: "Plan work across the COMAND VM and interpreter"

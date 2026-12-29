@@ -1,0 +1,28 @@
+# Private firmware, map data, captures, guest disks and generated tools
+/target/
+/reference/
+*.iso
+*.ISO
+*.img
+*.rom
+*.HB2
+*.hb2
+/NTG45_Maps/
+*.bin
+*.lic
+*.zip
+*.ZIP
+*.wad
+*.WAD
+*.exe
+*.dll
+*.dylib
+*.o
+*.elf
+
+# Local macOS and Python metadata
+.DS_Store
+.venv/
+.ruff_cache/
+__pycache__/
+*.py[cod]

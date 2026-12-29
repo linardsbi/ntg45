@@ -1,0 +1,3 @@
+interface:
+  display_name: "NTG4.5 navigation"
+  short_description: "Check map storage, GPS, compass and guidance"

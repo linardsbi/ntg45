@@ -1,0 +1,3 @@
+interface:
+  display_name: "NTG4.5 audio"
+  short_description: "Trace DSP firmware, media and amplifier output"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "NTG4.5 firmware"
+  short_description: "Inspect local Telematics DVDs and verify packaging"

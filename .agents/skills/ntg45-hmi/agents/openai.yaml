@@ -1,0 +1,3 @@
+interface:
+  display_name: "NTG4.5 menus"
+  short_description: "Verify guest menu behavior and rendered frames"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "NTG4.5 QEMU board"
+  short_description: "Trace SH-4 boot, devices and Windows CE startup"

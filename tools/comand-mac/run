@@ -1,0 +1,100 @@
+#!/bin/sh
+# Standalone development tool. All build output stays in the ignored target directory.
+set -eu
+src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+build="$src/../../target/comand-mac"
+mkdir -p "$build"
+lib="$build/runtime.dylib"
+audio="$build/audio.dylib"
+test_bin="$build/cpu-test"
+location_app="$build/COMAND Location.app"
+location_bin="$location_app/Contents/MacOS/location"
+trap 'rm -f "$lib.$$" "$test_bin.$$" "$audio.$$" "$location_bin.$$"' EXIT
+
+for input in "$src/run" "$src/cpu/sh4.hpp" "$src/cpu/decoded.hpp" "$src/bus.cpp" "$src/pages.cpp" "$src/scanout.cpp" "$src/mac.mm" "$src/sdk/sdk.h"; do
+    if [ ! -f "$lib" ] || [ "$input" -nt "$lib" ]; then
+        /usr/bin/clang++ -O2 -Wall -Wextra -std=c++17 -dynamiclib -fobjc-arc \
+            -framework AppKit -framework CoreGraphics -framework CoreText \
+            "$src/bus.cpp" "$src/pages.cpp" "$src/scanout.cpp" \
+            "$src/mac.mm" -o "$lib.$$"
+        mv -f "$lib.$$" "$lib"
+        break
+    fi
+done
+
+build_audio() {
+    if [ ! -f "$audio" ] || [ "$src/run" -nt "$audio" ] || [ "$src/audio.mm" -nt "$audio" ]; then
+        /usr/bin/clang++ -O2 -Wall -Wextra -std=c++17 -dynamiclib -fobjc-arc \
+            -framework AVFoundation -framework AudioToolbox -framework Foundation \
+            "$src/audio.mm" -o "$audio.$$" || return 1
+        mv -f "$audio.$$" "$audio"
+    fi
+}
+
+if [ "${1:-}" = --sdk ] || [ "${1:-}" = --doom ]; then
+    app=${1#--}
+    shift
+    for arg in "$@"; do
+        case "$arg" in
+            --audio) build_audio; break ;;
+            --) break ;;
+        esac
+    done
+    exec /usr/bin/python3 -EsB "$src/qemu_$app.py" "$@"
+fi
+vm=off
+if [ "${1:-}" = --vm ]; then
+    vm=on
+    shift
+    if [ ! -x "$build/qemu-board" ]; then
+        echo "Build the HU45 board first. See docs/hu45-disc-layout.md." >&2
+        exit 1
+    fi
+    window=auto
+fi
+mode=play
+location=on
+if [ "$vm" = on ]; then location=off; fi
+for arg in "$@"; do
+    case "$arg" in
+        --test) mode=test; location=on; break ;;
+        --capture|--capture=*|--help|-h|--low|--observe|--observe=*) mode=silent; location=off; window=explicit ;;
+        --window) window=explicit ;;
+        --no-audio) mode=silent ;;
+        --mac-location) location=on ;;
+        --no-location) location=off ;;
+    esac
+done
+if [ "$mode" != silent ] && ! build_audio; then
+    [ "$mode" != test ] || exit 1
+    rm -f "$audio.$$"
+    echo "FM audio unavailable. Continuing offline." >&2
+    set -- --no-audio "$@"
+fi
+if [ "$location" = on ] && { [ ! -x "$location_bin" ] || [ "$src/run" -nt "$location_bin" ] ||
+        [ "$src/location.mm" -nt "$location_bin" ] || [ "$src/Location.plist" -nt "$location_bin" ]; }; then
+    mkdir -p "$location_app/Contents/MacOS"
+    if ! { /usr/bin/clang++ -O2 -Wall -Wextra -std=c++17 -fobjc-arc \
+            -framework CoreLocation -framework Foundation "$src/location.mm" -o "$location_bin.$$" &&
+            cp "$src/Location.plist" "$location_app/Contents/Info.plist" &&
+            mv -f "$location_bin.$$" "$location_bin" &&
+            /usr/bin/codesign --force --sign - "$location_app"; }; then
+        rm -f "$location_bin"
+        [ "$mode" != test ] || exit 1
+        echo "Mac location unavailable. Continuing without a fix." >&2
+    fi
+fi
+if [ "$vm" = on ]; then
+    if [ "$window" = auto ]; then
+        set -- --window "$@"
+    fi
+    exec /usr/bin/python3 -EsB "$src/qemu_boot.py" "$@"
+fi
+if [ "$mode" = test ]; then
+    if [ ! -x "$test_bin" ] || [ "$src/cpu/test.cpp" -nt "$test_bin" ] || [ "$lib" -nt "$test_bin" ]; then
+        /usr/bin/clang++ -O2 -Wall -Wextra -std=c++17 "$src/cpu/test.cpp" -o "$test_bin.$$"
+        mv -f "$test_bin.$$" "$test_bin"
+    fi
+    "$test_bin"
+fi
+exec /usr/bin/python3 -EsB "$src/main.py" "$@"
